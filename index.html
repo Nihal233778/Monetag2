@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>AdLoop TMA</title>
+
+    <!-- 1. Telegram WebApp SDK – must load first for safe-area detection -->
+    <script src="https://telegram.org/js/telegram-web-app.js">
+    </script>
+
+    <!-- 2. Monetag SDK – provides the show_<ZONE_ID> function -->
+    <script src="https://cdn.monetag.com/sdk/monetag-tg-sdk.js">
+    </script>
+
+    <style>
+        /* ── Reset & base ── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #0f0f1a;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            /* Telegram safe-area padding will be applied via JS */
+        }
+
+        /* ── Main card ── */
+        .app {
+            background: linear-gradient(145deg, #1a1a2e, #16213e);
+            border-radius: 32px;
+            padding: 32px 24px 28px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(4px);
+            transition: opacity 0.3s ease;
+        }
+
+        .app__icon {
+            font-size: 48px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .app__title {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #f5af19, #f12711);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+
+        .app__sub {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.4);
+            margin-bottom: 24px;
+            font-weight: 400;
+        }
+
+        /* ── Stats grid ── */
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 16px;
+            padding: 16px 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background 0.2s;
+        }
+
+        .stat__value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.2;
+        }
+
+        .stat__value--gold {
+            color: #f5af19;
+        }
+
+        .stat__label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: rgba(255, 255, 255, 0.35);
+            margin-top: 4px;
+        }
+
+        /* ── Status ── */
+        .status {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 40px;
+            padding: 14px 20px;
+            margin-bottom: 20px;
+            font-size: 15px;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 56px;
+            transition: all 0.3s;
+        }
+
+        .status__dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+
+        .status__dot--idle {
+            background: #555;
+        }
+        .status__dot--loading {
+            background: #f5af19;
+            animation: pulse 0.8s ease-in-out infinite;
+        }
+        .status__dot--watching {
+            background: #4ade80;
+            animation: pulse 0.6s ease-in-out infinite;
+        }
+        .status__dot--reward {
+            background: #f5af19;
+            animation: pulse 0.4s ease-in-out infinite;
+        }
+        .status__dot--error {
+            background: #f87171;
+        }
+        .status__dot--paused {
+            background: #60a5fa;
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.4);
+                opacity: 0.5;
+            }
+        }
+
+        .status__text {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: none;
+            padding: 14px 32px;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            flex: 1;
+            min-width: 120px;
+            letter-spacing: 0.3px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn--primary {
+            background: linear-gradient(135deg, #f5af19, #f12711);
+            color: #fff;
+            border: none;
+            box-shadow: 0 8px 28px rgba(241, 39, 17, 0.3);
+        }
+
+        .btn--primary:active {
+            box-shadow: 0 4px 16px rgba(241, 39, 17, 0.2);
+        }
+
+        .btn--primary:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn--secondary {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .btn--secondary:active {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn--danger {
+            background: rgba(248, 113, 113, 0.15);
+            border: 1px solid rgba(248, 113, 113, 0.2);
+            color: #f87171;
+        }
+
+        .btn--danger:active {
+            background: rgba(248, 113, 113, 0.25);
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 420px) {
+            .app {
+                padding: 24px 16px 20px;
+            }
+            .stat__value {
+                font-size: 22px;
+            }
+            .btn {
+                padding: 12px 20px;
+                font-size: 14px;
+                min-width: 100px;
+            }
+        }
+
+        /* ── Telegram safe-area support ── */
+        .safe-top {
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .safe-left {
+            padding-left: env(safe-area-inset-left, 0px);
+        }
+        .safe-right {
+            padding-right: env(safe-area-inset-right, 0px);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app safe-top safe-bottom safe-left safe-right" id="app">
+        <span class="app__icon">🔄</span>
+        <h1 class="app__title">AdLoop</h1>
+        <p class="app__sub">watch → earn → repeat</p>
+
+        <!-- Stats -->
+        <div class="stats">
+            <div class="stat">
+                <div class="stat__value" id="watchedCount">0</div>
+                <div class="stat__label">Ads watched</div>
+            </div>
+            <div class="stat">
+                <div class="stat__value stat__value--gold" id="rewardCount">0</div>
+                <div class="stat__label">🪙 Coins earned</div>
+            </div>
+        </div>
+
+        <!-- Status -->
+        <div class="status" id="statusBar">
+            <span class="status__dot status__dot--idle" id="statusDot"></span>
+            <span class="status__text" id="statusText">Ready</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button class="btn btn--primary" id="startBtn">▶&nbsp; Start</button>
+            <button class="btn btn--secondary" id="pauseBtn">⏸&nbsp; Pause</button>
+            <button class="btn btn--danger" id="resetBtn">↺&nbsp; Reset</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  CONFIG
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            // ⚠️ Replace with YOUR main zone ID from Monetag dashboard
+            const ZONE_ID = '11189558';
+
+            // Delay (ms) between ad completions (prevents spam / gives UI breathing room)
+            const LOOP_DELAY = 2000;
+
+            // Delay (ms) to retry after an ad failure
+            const RETRY_DELAY = 4000;
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  STATE
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            const state = {
+                isRunning: false,
+                isPaused: false,
+                isShowingAd: false,
+                watchedCount: 0,
+                rewardCount: 0,
+                loopTimer: null,
+                retryTimer: null,
+                isInitialized: false,
+            };
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  DOM REFS
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            const $ = (sel) => document.querySelector(sel);
+            const statusText = $('#statusText');
+            const statusDot = $('#statusDot');
+            const watchedEl = $('#watchedCount');
+            const rewardEl = $('#rewardCount');
+            const startBtn = $('#startBtn');
+            const pauseBtn = $('#pauseBtn');
+            const resetBtn = $('#resetBtn');
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  TELEGRAM WebApp INIT
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            let tg = null;
+            try {
+                if (window.Telegram && window.Telegram.WebApp) {
+                    tg = window.Telegram.WebApp;
+                    tg.ready(); // tells Telegram the app is ready
+                    tg.expand(); // expands to full screen
+                    console.log('[Telegram] WebApp ready, expanded:', tg.isExpanded);
+                } else {
+                    console.warn('[Telegram] WebApp SDK not available – running in browser mode');
+                }
+            } catch (e) {
+                console.warn('[Telegram] Error initializing WebApp:', e);
+            }
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  MONETAG SDK – safe accessor
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            function getAdFunction() {
+                const fn = window[`show_${ZONE_ID}`];
+                if (typeof fn === 'function') {
+                    return fn;
+                }
+                // Some SDK versions might use a different naming convention – try fallback
+                const fallback = window.showAd || window.monetagShowAd;
+                if (typeof fallback === 'function') {
+                    console.warn('[Monetag] Using fallback ad function');
+                    return fallback;
+                }
+                return null;
+            }
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  UI HELPERS
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            function setStatus(text, type) {
+                statusText.textContent = text;
+                statusDot.className = 'status__dot';
+                if (type) {
+                    statusDot.classList.add(`status__dot--${type}`);
+                } else {
+                    statusDot.classList.add('status__dot--idle');
+                }
+            }
+
+            function updateStats() {
+                watchedEl.textContent = state.watchedCount;
+                rewardEl.textContent = state.rewardCount;
+            }
+
+            function updateButtons() {
+                startBtn.disabled = state.isRunning && !state.isPaused;
+                pauseBtn.textContent = state.isPaused ? '▶ Resume' : '⏸ Pause';
+                // If not running, pause button shows "Pause" but is disabled visually
+                if (!state.isRunning) {
+                    pauseBtn.style.opacity = '0.4';
+                } else {
+                    pauseBtn.style.opacity = '1';
+                }
+            }
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  CORE: SHOW AD
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            function showAd() {
+                // Guards
+                if (!state.isRunning || state.isPaused) {
+                    console.log('[AdLoop] Skipped: not running or paused');
+                    return;
+                }
+                if (state.isShowingAd) {
+                    console.log('[AdLoop] Already showing an ad');
+                    return;
+                }
+
+                const adFn = getAdFunction();
+                if (!adFn) {
+                    setStatus('SDK not loaded – retrying...', 'error');
+                    console.error('[AdLoop] Ad function not found. Zone ID:', ZONE_ID);
+                    // Retry after a delay
+                    clearTimeout(state.retryTimer);
+                    state.retryTimer = setTimeout(() => {
+                        if (state.isRunning && !state.isPaused) {
+                            showAd();
+                        }
+                    }, RETRY_DELAY);
+                    return;
+                }
+
+                // Mark as showing
+                state.isShowingAd = true;
+                setStatus('Loading ad...', 'loading');
+
+                console.log('[AdLoop] Calling show_', ZONE_ID);
+
+                adFn()
+                    .then(() => {
+                        // ── Ad watched successfully ──
+                        console.log('[AdLoop] Ad completed ✅');
+                        state.isShowingAd = false;
+                        state.watchedCount += 1;
+                        state.rewardCount += 1; // 1 coin per ad (adjust as you like)
+                        updateStats();
+
+                        // Show reward feedback
+                        setStatus(`🎉 +1 coin! (${state.watchedCount} total)`, 'reward');
+
+                        // Schedule next ad
+                        clearTimeout(state.loopTimer);
+                        state.loopTimer = setTimeout(() => {
+                            if (state.isRunning && !state.isPaused) {
+                                showAd();
+                            } else if (state.isRunning && state.isPaused) {
+                                setStatus('⏸ Paused', 'paused');
+                            }
+                        }, LOOP_DELAY);
+                    })
+                    .catch((err) => {
+                        // ── Ad failed or was skipped ──
+                        console.warn('[AdLoop] Ad failed/skipped:', err);
+                        state.isShowingAd = false;
+                        setStatus('Ad skipped or unavailable', 'error');
+
+                        // Retry after delay
+                        clearTimeout(state.retryTimer);
+                        state.retryTimer = setTimeout(() => {
+                            if (state.isRunning && !state.isPaused) {
+                                showAd();
+                            } else if (state.isRunning && state.isPaused) {
+                                setStatus('⏸ Paused', 'paused');
+                            }
+                        }, RETRY_DELAY);
+                    });
+            }
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  CONTROLS
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            function startLoop() {
+                if (state.isRunning && !state.isPaused) {
+                    console.log('[AdLoop] Already running');
+                    return;
+                }
+
+                // If paused, just resume
+                if (state.isRunning && state.isPaused) {
+                    resumeLoop();
+                    return;
+                }
+
+                // Fresh start
+                state.isRunning = true;
+                state.isPaused = false;
+                state.isShowingAd = false;
+                clearTimeout(state.loopTimer);
+                clearTimeout(state.retryTimer);
+
+                setStatus('Starting...', 'loading');
+                updateButtons();
+
+                // Check SDK availability
+                const adFn = getAdFunction();
+                if (!adFn) {
+                    setStatus('SDK loading...', 'loading');
+                    // Wait a moment then retry
+                    setTimeout(() => {
+                        if (state.isRunning && !state.isPaused) {
+                            showAd();
+                        }
+                    }, 1500);
+                } else {
+                    showAd();
+                }
+            }
+
+            function pauseLoop() {
+                if (!state.isRunning) {
+                    console.log('[AdLoop] Not running, cannot pause');
+                    return;
+                }
+                if (state.isPaused) {
+                    // Resume
+                    resumeLoop();
+                    return;
+                }
+                // Pause
+                state.isPaused = true;
+                clearTimeout(state.loopTimer);
+                clearTimeout(state.retryTimer);
+                setStatus('⏸ Paused', 'paused');
+                updateButtons();
+                console.log('[AdLoop] Paused');
+            }
+
+            function resumeLoop() {
+                if (!state.isRunning) return;
+                state.isPaused = false;
+                setStatus('Resuming...', 'loading');
+                updateButtons();
+                // If we're not showing an ad, trigger one
+                if (!state.isShowingAd) {
+                    // Small delay to let UI update
+                    setTimeout(() => {
+                        if (state.isRunning && !state.isPaused) {
+                            showAd();
+                        }
+                    }, 400);
+                } else {
+                    setStatus('Ad in progress...', 'watching');
+                }
+                console.log('[AdLoop] Resumed');
+            }
+
+            function resetLoop() {
+                // Stop everything
+                state.isRunning = false;
+                state.isPaused = false;
+                state.isShowingAd = false;
+                clearTimeout(state.loopTimer);
+                clearTimeout(state.retryTimer);
+
+                // Reset counters (optional – comment out if you want to keep them)
+                state.watchedCount = 0;
+                state.rewardCount = 0;
+                updateStats();
+
+                setStatus('Reset – ready', 'idle');
+                updateButtons();
+                console.log('[AdLoop] Reset');
+            }
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  EVENT BINDING
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            startBtn.addEventListener('click', startLoop);
+            pauseBtn.addEventListener('click', pauseLoop);
+            resetBtn.addEventListener('click', resetLoop);
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  AUTO-START (optional)
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            // Wait for the page to settle, then check SDK and auto-start
+            // This gives the Monetag SDK time to load.
+            setTimeout(() => {
+                const adFn = getAdFunction();
+                if (adFn) {
+                    console.log('[AdLoop] SDK ready – auto-starting');
+                    // Auto-start the loop
+                    startLoop();
+                } else {
+                    console.warn('[AdLoop] SDK not ready on first check – will retry');
+                    setStatus('Loading SDK...', 'loading');
+                    // Keep checking
+                    let attempts = 0;
+                    const maxAttempts = 10;
+                    const checkInterval = setInterval(() => {
+                        attempts++;
+                        const fn = getAdFunction();
+                        if (fn) {
+                            clearInterval(checkInterval);
+                            console.log('[AdLoop] SDK ready – auto-starting (after', attempts, 'checks)');
+                            startLoop();
+                        } else if (attempts >= maxAttempts) {
+                            clearInterval(checkInterval);
+                            setStatus('SDK unavailable – tap Start', 'error');
+                            console.error('[AdLoop] SDK failed to load after', maxAttempts, 'attempts');
+                            // Enable start button so user can manually retry
+                            startBtn.disabled = false;
+                        }
+                    }, 800);
+                }
+            }, 600);
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  INITIAL UI STATE
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            updateStats();
+            setStatus('Initializing...', 'loading');
+            updateButtons();
+
+            // Handle visibility change – if user switches away, we might want to pause?
+            // Not pausing automatically, but we could. Let's just log.
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    console.log('[AdLoop] Page hidden – ads may be paused by system');
+                } else {
+                    console.log('[AdLoop] Page visible again');
+                    // If we're running but not paused and not showing, resume
+                    if (state.isRunning && !state.isPaused && !state.isShowingAd) {
+                        showAd();
+                    }
+                }
+            });
+
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            //  KEYBOARD SHORTCUTS (desktop debugging)
+            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === ' ' || e.key === 'Space') {
+                    e.preventDefault();
+                    if (state.isRunning && !state.isPaused) {
+                        pauseLoop();
+                    } else if (state.isRunning && state.isPaused) {
+                        resumeLoop();
+                    } else {
+                        startLoop();
+                    }
+                }
+                if (e.key === 'r' || e.key === 'R') {
+                    resetLoop();
+                }
+            });
+
+            console.log('[AdLoop] Initialized. Zone:', ZONE_ID);
+            console.log('[AdLoop] Shortcuts: Space=toggle, R=reset');
+
+        })();
+    </script>
+
+</body>
+</html>
