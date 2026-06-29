@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>AdLoop TMA</title>
 
-    <!-- 1. Telegram WebApp SDK – must load first for safe-area detection -->
+    <!-- 1. Telegram WebApp SDK – for safe-area detection -->
     <script src="https://telegram.org/js/telegram-web-app.js">
     </script>
 
-    <!-- 2. Monetag SDK – provides the show_<ZONE_ID> function -->
-    <script src="https://cdn.monetag.com/sdk/monetag-tg-sdk.js">
+    <!-- 2. Monetag SDK – correct installation script (provided by user) -->
+    <script src="//libtl.com/sdk.js" data-zone="11189558" data-sdk="show_11189558">
     </script>
 
     <style>
@@ -31,10 +31,8 @@
             align-items: center;
             justify-content: center;
             padding: 16px;
-            /* Telegram safe-area padding will be applied via JS */
         }
 
-        /* ── Main card ── */
         .app {
             background: linear-gradient(145deg, #1a1a2e, #16213e);
             border-radius: 32px;
@@ -72,7 +70,6 @@
             font-weight: 400;
         }
 
-        /* ── Stats grid ── */
         .stats {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -107,7 +104,6 @@
             margin-top: 4px;
         }
 
-        /* ── Status ── */
         .status {
             background: rgba(255, 255, 255, 0.03);
             border-radius: 40px;
@@ -171,7 +167,6 @@
             color: rgba(255, 255, 255, 0.8);
         }
 
-        /* ── Controls ── */
         .controls {
             display: flex;
             gap: 12px;
@@ -236,7 +231,6 @@
             background: rgba(248, 113, 113, 0.25);
         }
 
-        /* ── Responsive ── */
         @media (max-width: 420px) {
             .app {
                 padding: 24px 16px 20px;
@@ -251,7 +245,7 @@
             }
         }
 
-        /* ── Telegram safe-area support ── */
+        /* Telegram safe-area support */
         .safe-top {
             padding-top: env(safe-area-inset-top, 0px);
         }
@@ -273,7 +267,6 @@
         <h1 class="app__title">AdLoop</h1>
         <p class="app__sub">watch → earn → repeat</p>
 
-        <!-- Stats -->
         <div class="stats">
             <div class="stat">
                 <div class="stat__value" id="watchedCount">0</div>
@@ -285,13 +278,11 @@
             </div>
         </div>
 
-        <!-- Status -->
         <div class="status" id="statusBar">
             <span class="status__dot status__dot--idle" id="statusDot"></span>
             <span class="status__text" id="statusText">Ready</span>
         </div>
 
-        <!-- Controls -->
         <div class="controls">
             <button class="btn btn--primary" id="startBtn">▶&nbsp; Start</button>
             <button class="btn btn--secondary" id="pauseBtn">⏸&nbsp; Pause</button>
@@ -307,13 +298,8 @@
             //  CONFIG
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-            // ⚠️ Replace with YOUR main zone ID from Monetag dashboard
-            const ZONE_ID = '11189558';
-
-            // Delay (ms) between ad completions (prevents spam / gives UI breathing room)
+            const ZONE_ID = '11189558'; // matches data-zone and data-sdk
             const LOOP_DELAY = 2000;
-
-            // Delay (ms) to retry after an ad failure
             const RETRY_DELAY = 4000;
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -328,7 +314,6 @@
                 rewardCount: 0,
                 loopTimer: null,
                 retryTimer: null,
-                isInitialized: false,
             };
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -352,8 +337,8 @@
             try {
                 if (window.Telegram && window.Telegram.WebApp) {
                     tg = window.Telegram.WebApp;
-                    tg.ready(); // tells Telegram the app is ready
-                    tg.expand(); // expands to full screen
+                    tg.ready();
+                    tg.expand();
                     console.log('[Telegram] WebApp ready, expanded:', tg.isExpanded);
                 } else {
                     console.warn('[Telegram] WebApp SDK not available – running in browser mode');
@@ -363,15 +348,16 @@
             }
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-            //  MONETAG SDK – safe accessor
+            //  MONETAG SDK – accessor
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
             function getAdFunction() {
+                // The script from libtl.com defines global function show_11189558
                 const fn = window[`show_${ZONE_ID}`];
                 if (typeof fn === 'function') {
                     return fn;
                 }
-                // Some SDK versions might use a different naming convention – try fallback
+                // fallback: some SDKs might use different naming
                 const fallback = window.showAd || window.monetagShowAd;
                 if (typeof fallback === 'function') {
                     console.warn('[Monetag] Using fallback ad function');
@@ -402,12 +388,7 @@
             function updateButtons() {
                 startBtn.disabled = state.isRunning && !state.isPaused;
                 pauseBtn.textContent = state.isPaused ? '▶ Resume' : '⏸ Pause';
-                // If not running, pause button shows "Pause" but is disabled visually
-                if (!state.isRunning) {
-                    pauseBtn.style.opacity = '0.4';
-                } else {
-                    pauseBtn.style.opacity = '1';
-                }
+                pauseBtn.style.opacity = state.isRunning ? '1' : '0.4';
             }
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -415,7 +396,6 @@
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
             function showAd() {
-                // Guards
                 if (!state.isRunning || state.isPaused) {
                     console.log('[AdLoop] Skipped: not running or paused');
                     return;
@@ -429,7 +409,6 @@
                 if (!adFn) {
                     setStatus('SDK not loaded – retrying...', 'error');
                     console.error('[AdLoop] Ad function not found. Zone ID:', ZONE_ID);
-                    // Retry after a delay
                     clearTimeout(state.retryTimer);
                     state.retryTimer = setTimeout(() => {
                         if (state.isRunning && !state.isPaused) {
@@ -439,7 +418,6 @@
                     return;
                 }
 
-                // Mark as showing
                 state.isShowingAd = true;
                 setStatus('Loading ad...', 'loading');
 
@@ -447,17 +425,14 @@
 
                 adFn()
                     .then(() => {
-                        // ── Ad watched successfully ──
                         console.log('[AdLoop] Ad completed ✅');
                         state.isShowingAd = false;
                         state.watchedCount += 1;
-                        state.rewardCount += 1; // 1 coin per ad (adjust as you like)
+                        state.rewardCount += 1;
                         updateStats();
 
-                        // Show reward feedback
                         setStatus(`🎉 +1 coin! (${state.watchedCount} total)`, 'reward');
 
-                        // Schedule next ad
                         clearTimeout(state.loopTimer);
                         state.loopTimer = setTimeout(() => {
                             if (state.isRunning && !state.isPaused) {
@@ -468,12 +443,10 @@
                         }, LOOP_DELAY);
                     })
                     .catch((err) => {
-                        // ── Ad failed or was skipped ──
                         console.warn('[AdLoop] Ad failed/skipped:', err);
                         state.isShowingAd = false;
                         setStatus('Ad skipped or unavailable', 'error');
 
-                        // Retry after delay
                         clearTimeout(state.retryTimer);
                         state.retryTimer = setTimeout(() => {
                             if (state.isRunning && !state.isPaused) {
@@ -495,13 +468,11 @@
                     return;
                 }
 
-                // If paused, just resume
                 if (state.isRunning && state.isPaused) {
                     resumeLoop();
                     return;
                 }
 
-                // Fresh start
                 state.isRunning = true;
                 state.isPaused = false;
                 state.isShowingAd = false;
@@ -511,11 +482,9 @@
                 setStatus('Starting...', 'loading');
                 updateButtons();
 
-                // Check SDK availability
                 const adFn = getAdFunction();
                 if (!adFn) {
                     setStatus('SDK loading...', 'loading');
-                    // Wait a moment then retry
                     setTimeout(() => {
                         if (state.isRunning && !state.isPaused) {
                             showAd();
@@ -527,16 +496,11 @@
             }
 
             function pauseLoop() {
-                if (!state.isRunning) {
-                    console.log('[AdLoop] Not running, cannot pause');
-                    return;
-                }
+                if (!state.isRunning) return;
                 if (state.isPaused) {
-                    // Resume
                     resumeLoop();
                     return;
                 }
-                // Pause
                 state.isPaused = true;
                 clearTimeout(state.loopTimer);
                 clearTimeout(state.retryTimer);
@@ -550,9 +514,7 @@
                 state.isPaused = false;
                 setStatus('Resuming...', 'loading');
                 updateButtons();
-                // If we're not showing an ad, trigger one
                 if (!state.isShowingAd) {
-                    // Small delay to let UI update
                     setTimeout(() => {
                         if (state.isRunning && !state.isPaused) {
                             showAd();
@@ -565,14 +527,12 @@
             }
 
             function resetLoop() {
-                // Stop everything
                 state.isRunning = false;
                 state.isPaused = false;
                 state.isShowingAd = false;
                 clearTimeout(state.loopTimer);
                 clearTimeout(state.retryTimer);
 
-                // Reset counters (optional – comment out if you want to keep them)
                 state.watchedCount = 0;
                 state.rewardCount = 0;
                 updateStats();
@@ -591,67 +551,57 @@
             resetBtn.addEventListener('click', resetLoop);
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-            //  AUTO-START (optional)
+            //  AUTO-START (with SDK readiness check)
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-            // Wait for the page to settle, then check SDK and auto-start
-            // This gives the Monetag SDK time to load.
-            setTimeout(() => {
+            function attemptAutoStart() {
                 const adFn = getAdFunction();
                 if (adFn) {
                     console.log('[AdLoop] SDK ready – auto-starting');
-                    // Auto-start the loop
                     startLoop();
-                } else {
-                    console.warn('[AdLoop] SDK not ready on first check – will retry');
+                    return true;
+                }
+                return false;
+            }
+
+            // Give the SDK a moment to load (the script is in the head)
+            setTimeout(() => {
+                if (!attemptAutoStart()) {
+                    console.warn('[AdLoop] SDK not ready on first check – will poll');
                     setStatus('Loading SDK...', 'loading');
-                    // Keep checking
                     let attempts = 0;
-                    const maxAttempts = 10;
+                    const maxAttempts = 12;
                     const checkInterval = setInterval(() => {
                         attempts++;
-                        const fn = getAdFunction();
-                        if (fn) {
+                        if (attemptAutoStart()) {
                             clearInterval(checkInterval);
-                            console.log('[AdLoop] SDK ready – auto-starting (after', attempts, 'checks)');
-                            startLoop();
                         } else if (attempts >= maxAttempts) {
                             clearInterval(checkInterval);
                             setStatus('SDK unavailable – tap Start', 'error');
-                            console.error('[AdLoop] SDK failed to load after', maxAttempts, 'attempts');
-                            // Enable start button so user can manually retry
                             startBtn.disabled = false;
+                            console.error('[AdLoop] SDK failed to load after', maxAttempts, 'attempts');
                         }
-                    }, 800);
+                    }, 700);
                 }
-            }, 600);
+            }, 500);
 
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-            //  INITIAL UI STATE
+            //  INIT UI
             // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
             updateStats();
             setStatus('Initializing...', 'loading');
             updateButtons();
 
-            // Handle visibility change – if user switches away, we might want to pause?
-            // Not pausing automatically, but we could. Let's just log.
             document.addEventListener('visibilitychange', () => {
-                if (document.hidden) {
-                    console.log('[AdLoop] Page hidden – ads may be paused by system');
-                } else {
-                    console.log('[AdLoop] Page visible again');
-                    // If we're running but not paused and not showing, resume
+                if (!document.hidden) {
                     if (state.isRunning && !state.isPaused && !state.isShowingAd) {
                         showAd();
                     }
                 }
             });
 
-            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-            //  KEYBOARD SHORTCUTS (desktop debugging)
-            // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
+            // Keyboard shortcuts for debugging
             document.addEventListener('keydown', (e) => {
                 if (e.key === ' ' || e.key === 'Space') {
                     e.preventDefault();
@@ -670,7 +620,6 @@
 
             console.log('[AdLoop] Initialized. Zone:', ZONE_ID);
             console.log('[AdLoop] Shortcuts: Space=toggle, R=reset');
-
         })();
     </script>
 
